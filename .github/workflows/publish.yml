@@ -1,4 +1,4 @@
-# Publishes the package to npm when a version tag (0.1.0) is pushed.
+# Publishes the package to npm when a version tag (such as 0.1.1) is pushed.
 #
 # n8n verifies only packages published from GitHub Actions with provenance: npm then shows that this exact workflow
 # built the package from this exact commit. Nothing is published from a person's computer.
@@ -38,3 +38,4 @@ jobs:
           npm run release
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_LOGLEVEL: verbose # says why, when npm does not accept the Trusted Publisher
