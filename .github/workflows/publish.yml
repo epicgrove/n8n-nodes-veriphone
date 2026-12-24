@@ -6,7 +6,8 @@
 # npm accepts this workflow as a "Trusted Publisher" (package settings on npmjs.com: owner epicgrove, repository
 # n8n-nodes-veriphone, workflow publish.yml), so there is no token to keep. The first version is the exception: the
 # package has no settings page until it exists. For that one, put a granular token in the repository secret NPM_TOKEN,
-# then delete the secret and the token.
+# then delete the secret and the token. Add the Trusted Publisher on the day of the second version, with direct publishing
+# allowed: npm drops one that has not published within 2 days.
 #
 # To release: `npm run release` on main. It lints, builds, sets the version, writes the changelog, commits, tags and
 # pushes; the tag starts this workflow.
@@ -24,11 +25,11 @@ jobs:
       id-token: write # signs the provenance statement
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 'lts/*'
-          cache: 'npm'
+          package-manager-cache: false # a release never builds from a cache
       - run: npm ci
       - run: npm test
       - name: Release
