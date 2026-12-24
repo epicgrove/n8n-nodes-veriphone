@@ -206,6 +206,16 @@ export class Veriphone implements INodeType {
 			return { phone, country, lookup };
 		};
 
+		/** The number of a failed item, so its row can be found again in the list. */
+		const phoneOf = (i: number): IDataObject => {
+			if (this.getNodeParameter('resource', i) !== 'phoneNumber') return {};
+			try {
+				return { phone: this.getNodeParameter('phone', i, '') as string };
+			} catch {
+				return {};
+			}
+		};
+
 		// An item that cannot be sent stops the run before any credit is spent on the others
 		if (!this.continueOnFail() && this.getNodeParameter('resource', 0) === 'phoneNumber') {
 			for (let i = 0; i < items.length; i++) readLookup(i);
@@ -215,7 +225,9 @@ export class Veriphone implements INodeType {
 		const account = credential?.id ?? credential?.name ?? '';
 		const executionId = this.getExecutionId();
 		const manual = this.getMode() === 'manual';
+		const turn = `${this.getNode().name}#${this.getWorkflowDataProxy(0).$runIndex}`;
 		let checked = 0;
+		let refusedNow = false;
 		let keyRefused: NodeApiError | undefined;
 
 		for (let i = 0; i < items.length; i++) {
@@ -238,7 +250,15 @@ export class Veriphone implements INodeType {
 				// The credits are used: every other call would be refused too, so none is sent
 				const standing = standingRefusal(refusalKey, executionId, manual, Date.now());
 				if (standing) {
-					const said = outOfCredits(standing, lookup, { checked, total: items.length, asked: false });
+					// Retry On Fail runs the same list again from its first item: what the first try paid for still counts
+					const { run, refusal } = standing;
+					const sameList =
+						run.executionId === executionId && run.turn === turn && run.total === items.length;
+					const said = outOfCredits(refusal, lookup, {
+						checked: sameList ? Math.max(checked, run.checked) : checked,
+						total: items.length,
+						asked: refusedNow,
+					});
 					throw new NodeOperationError(this.getNode(), said.message, {
 						itemIndex: i,
 						description: said.description,
@@ -255,7 +275,9 @@ export class Veriphone implements INodeType {
 				} catch (error) {
 					if (statusOf(error) !== 402) throw new NodeApiError(this.getNode(), error as JsonObject);
 					const refusal = bodyOf(error) as Refusal;
-					rememberRefusal(refusalKey, refusal, executionId, Date.now());
+					const run = { executionId, turn, checked, total: items.length };
+					rememberRefusal(refusalKey, refusal, run, Date.now());
+					refusedNow = true;
 					const said = outOfCredits(refusal, lookup, { checked, total: items.length, asked: true });
 					// the API's answer, not the caught error: n8n hands back an error it already wrapped, without these words
 					throw new NodeApiError(this.getNode(), bodyOf(error), {
@@ -287,7 +309,7 @@ export class Veriphone implements INodeType {
 				}
 				if (this.continueOnFail()) {
 					const text = [shown.message, shown.description].filter(Boolean).join('. ');
-					returnData.push({ json: { error: text }, pairedItem: { item: i } });
+					returnData.push({ json: { ...phoneOf(i), error: text }, pairedItem: { item: i } });
 					continue;
 				}
 				if (shown instanceof NodeOperationError) throw shown;

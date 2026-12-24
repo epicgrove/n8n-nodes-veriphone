@@ -38,7 +38,7 @@ const BAD_KEY = { status: 'error', code: 401, type: 'Unauthorized', message: 'In
 
 let accounts = 0;
 /** n8n's side of one execution. `answer(call, n)` returns a body, or [status, body] for a refusal. */
-function run(params, answer, { items = [{}], continueOnFail = false, mode = 'trigger', account, executionId } = {}) {
+function run(params, answer, { items = [{}], continueOnFail = false, mode = 'trigger', account, executionId, runIndex = 0 } = {}) {
 	const calls = [];
 	const node = { name: 'Veriphone', type: 'n8n-nodes-veriphone.veriphone', typeVersion: 1, parameters: {}, credentials: { veriphoneApi: { id: account ?? `account-${++accounts}`, name: 'Veriphone' } } };
 	const all = { resource: 'phoneNumber', operation: 'verify', phone: '+14169670000', simplify: true, additionalFields: {}, ...params };
@@ -48,6 +48,7 @@ function run(params, answer, { items = [{}], continueOnFail = false, mode = 'tri
 		getMode: () => mode,
 		getExecutionId: () => executionId ?? `execution-${accounts}-${Math.random()}`,
 		continueOnFail: () => continueOnFail,
+		getWorkflowDataProxy: () => ({ $runIndex: runIndex }),
 		getNodeParameter: (name, i, fallback) => { const v = all[name]; return typeof v === 'function' ? v(items[i], i) : (v ?? fallback); },
 		helpers: {
 			httpRequestWithAuthentication: async function (credential, options) {
@@ -136,6 +137,7 @@ test('with On Error set to continue, an empty number only costs its own item', a
 	assert.equal(calls.length, 2);
 	assert.deepEqual(out.map((o) => o.pairedItem.item), [0, 1, 2]);
 	assert.match(out[1].json.error, /empty/);
+	assert.equal(out[1].json.phone, '');
 	assert.equal(out[2].json.phone_valid, true);
 });
 
@@ -165,6 +167,23 @@ test('with On Error set to continue, the paid results are kept and the rest is n
 	assert.equal(out.length, 5);
 	assert.deepEqual(out.map((o) => Boolean(o.json.error)), [false, false, true, true, true]);
 	assert.match(out[4].json.error, /No Veriphone credits left/);
+	// each refused row keeps its number, and all three say the same thing
+	assert.deepEqual(out.slice(2).map((o) => o.json.phone), ['3', '4', '5']);
+	assert.equal(new Set(out.slice(2).map((o) => o.json.error)).size, 1);
+	assert.match(out[4].json.error, /2 of 5 numbers were checked; the other 3 were not/);
+});
+
+test('a retry of a list that was half paid does not say that nothing was checked', async () => {
+	const five = phones('1', '2', '3', '4', '5');
+	const account = 'half-paid';
+	const first = run(fromItem, (_, n) => (n <= 2 ? STANDARD : [402, NO_CREDITS]), { ...five, account, executionId: '1' });
+	await assert.rejects(first.done);
+	const retry = run(fromItem, () => STANDARD, { ...five, account, executionId: '1' });
+	await assert.rejects(retry.done, (e) => /^2 of 5 numbers were checked; the other 3 were not/.test(e.description) && /was not asked again/.test(e.description));
+	assert.equal(retry.calls.length, 0);
+	// the next batch of a loop is another list
+	const batch = run(fromItem, () => STANDARD, { ...five, account, executionId: '1', runIndex: 1 });
+	await assert.rejects(batch.done, (e) => /^0 of 5 numbers were checked/.test(e.description));
 });
 
 test('current carrier on the free plan: says that bought credits are needed', async () => {

@@ -36,8 +36,8 @@ n8n tests the key by reading your balance, which costs nothing. The key is sent 
 
 - **The node stops at the first refusal** and says what is missing, when your monthly credits come back, and where to buy more. The rest of the items are not sent.
 - **Retries do not call again:** Retry On Fail, a loop in the same execution and automatic runs in the next minute get the same message without another call.
-- **Bought credits?** Press **Execute step** or **Execute workflow**: a manual run always asks. Automatic runs follow within a minute.
-- **To keep the results you already have,** set **On Error** to continue in the settings of the node. Checked numbers go on, and each of the others carries the reason in `error`.
+- **Bought credits?** Press **Execute** (or **Execute step** in the node): a manual run always asks. Automatic runs follow within a minute.
+- **To keep the results you already have,** set **On Error** to continue in the settings of the node. Checked numbers go on; each of the others keeps its `phone` and says why in `error`.
 - **To know before you start,** put **Get Credits Left** first and compare `credits_left` with the number of items.
 
 ## Example workflows

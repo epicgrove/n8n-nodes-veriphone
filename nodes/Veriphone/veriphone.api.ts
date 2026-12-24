@@ -27,10 +27,19 @@ export interface Refusal {
  * is sure to be refused. One entry per credential and lookup: an account with 5 credits cannot pay for a current
  * carrier lookup, but it can still pay for a standard one.
  */
-const refused = new Map<string, { until: number; executionId: string; refusal: Refusal }>();
+const refused = new Map<string, { until: number; run: Run; refusal: Refusal }>();
 
-export function rememberRefusal(key: string, refusal: Refusal, executionId: string, now: number) {
-	refused.set(key, { until: now + REFUSAL_PAUSE_MS, executionId, refusal });
+/** Which list was refused, and how much of it was already paid: a retry of the same list must not say "0 checked". */
+export interface Run {
+	executionId: string;
+	/** The node and its turn in a loop. A retry keeps its turn, the next batch has another one. */
+	turn: string;
+	checked: number;
+	total: number;
+}
+
+export function rememberRefusal(key: string, refusal: Refusal, run: Run, now: number) {
+	refused.set(key, { until: now + REFUSAL_PAUSE_MS, run, refusal });
 }
 
 /**
@@ -42,14 +51,14 @@ export function standingRefusal(
 	executionId: string,
 	manual: boolean,
 	now: number,
-): Refusal | undefined {
+): { refusal: Refusal; run: Run } | undefined {
 	const entry = refused.get(key);
 	if (!entry) return undefined;
 	if (entry.until <= now) {
 		refused.delete(key);
 		return undefined;
 	}
-	return entry.executionId === executionId || !manual ? entry.refusal : undefined;
+	return entry.run.executionId === executionId || !manual ? entry : undefined;
 }
 
 export function forgetRefusal(key: string) {
