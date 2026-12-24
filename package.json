@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-veriphone",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n node for Veriphone: check that a phone number is valid, its line type, country and carrier, and the carrier serving it today.",
 	"license": "MIT",
 	"homepage": "https://veriphone.io/integrations#n8n",
