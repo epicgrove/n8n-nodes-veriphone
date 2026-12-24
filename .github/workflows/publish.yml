@@ -1,0 +1,39 @@
+# Publishes the package to npm when a version tag (0.1.0) is pushed.
+#
+# n8n verifies only packages published from GitHub Actions with provenance: npm then shows that this exact workflow
+# built the package from this exact commit. Nothing is published from a person's computer.
+#
+# npm accepts this workflow as a "Trusted Publisher" (package settings on npmjs.com: owner epicgrove, repository
+# n8n-nodes-veriphone, workflow publish.yml), so there is no token to keep. The first version is the exception: the
+# package has no settings page until it exists. For that one, put a granular token in the repository secret NPM_TOKEN,
+# then delete the secret and the token.
+#
+# To release: `npm run release` on main. It lints, builds, sets the version, writes the changelog, commits, tags and
+# pushes; the tag starts this workflow.
+name: Publish
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # signs the provenance statement
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm test
+      - name: Release
+        run: |
+          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+          npm run release
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

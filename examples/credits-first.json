@@ -1,0 +1,213 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "when-clicking-execute-workflow",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"numbers\": [\n    {\n      \"phone\": \"+14169670000\"\n    },\n    {\n      \"phone\": \"+447400123456\"\n    },\n    {\n      \"phone\": \"hello\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "your-numbers",
+      "name": "Your numbers"
+    },
+    {
+      "parameters": {
+        "resource": "account",
+        "operation": "getCredits",
+        "simplify": true
+      },
+      "type": "n8n-nodes-veriphone.veriphone",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "id": "get-credits-left",
+      "name": "Get credits left",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-gte-number",
+              "leftValue": "={{ $json.credits_left }}",
+              "rightValue": "={{ $('Your numbers').first().json.numbers.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "enough-credits",
+      "name": "Enough credits?"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "numbers",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        -100
+      ],
+      "id": "numbers-again",
+      "name": "Numbers again"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $('Your numbers').first().json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "back-to-the-list",
+      "name": "Back to the list"
+    },
+    {
+      "parameters": {
+        "resource": "phoneNumber",
+        "operation": "verify",
+        "phone": "={{ $json.phone }}",
+        "simplify": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-veriphone.veriphone",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -100
+      ],
+      "id": "verify-phone-number",
+      "name": "Verify phone number"
+    },
+    {
+      "parameters": {
+        "errorMessage": "=This list needs {{ $('Your numbers').first().json.numbers.length }} Veriphone credits and {{ $json.credits_left }} are left. Nothing was checked or charged. Buy credits at https://app.veriphone.io/app/credits"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        880,
+        100
+      ],
+      "id": "stop-here",
+      "name": "Stop here"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Your numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your numbers": {
+      "main": [
+        [
+          {
+            "node": "Get credits left",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get credits left": {
+      "main": [
+        [
+          {
+            "node": "Enough credits?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enough credits?": {
+      "main": [
+        [
+          {
+            "node": "Back to the list",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop here",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Back to the list": {
+      "main": [
+        [
+          {
+            "node": "Numbers again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Numbers again": {
+      "main": [
+        [
+          {
+            "node": "Verify phone number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

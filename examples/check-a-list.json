@@ -1,0 +1,152 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "when-clicking-execute-workflow",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"numbers\": [\n    {\n      \"phone\": \"+14169670000\"\n    },\n    {\n      \"phone\": \"+447400123456\"\n    },\n    {\n      \"phone\": \"hello\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "your-numbers",
+      "name": "Your numbers"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "numbers",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "id": "one-item-per-number",
+      "name": "One item per number"
+    },
+    {
+      "parameters": {
+        "resource": "phoneNumber",
+        "operation": "verify",
+        "phone": "={{ $json.phone }}",
+        "simplify": true,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-veriphone.veriphone",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "id": "verify-phone-number",
+      "name": "Verify phone number",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c-true-boolean",
+              "leftValue": "={{ $json.phone_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c-equals-string",
+              "leftValue": "={{ $json.phone_type }}",
+              "rightValue": "mobile",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        -100
+      ],
+      "id": "valid-mobile",
+      "name": "Valid mobile?"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Your numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Your numbers": {
+      "main": [
+        [
+          {
+            "node": "One item per number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per number": {
+      "main": [
+        [
+          {
+            "node": "Verify phone number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify phone number": {
+      "main": [
+        [
+          {
+            "node": "Valid mobile?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  }
+}
